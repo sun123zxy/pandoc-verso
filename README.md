@@ -27,23 +27,61 @@ Translating Pandoc documents into Verso and VersoBlueprint raises three distinct
 
 ### 1. Attributes, `Div`, and `Span` (standard Pandoc, absent from Verso)
 
-Standard [Pandoc](https://pandoc.org/) ASTs carry arbitrary attributes—`id` anchors, classes, and key–value pairs—on `Div` blocks and `Span` inlines. Native Verso has no general attribute carrier for arbitrary blocks/inlines or intra-document `#id` targets. Dropping attributes silently breaks internal links and loses structure, while inventing a bespoke directive for every source construct would make the output brittle.
+In [Pandoc](https://pandoc.org/) Markdown, fenced `Div` blocks and bracketed `Span` inlines can carry **attributes**—an `#id` anchor, `.class` names, and `key="value"` pairs:
 
-`verso.lua` resolves this by mapping every standard Pandoc node to native Verso + `VersoManual` syntax and introducing just one symmetric container pair—`:::div` (block) and `{span}` (inline)—together with a `pandocAnchor` domain for `id` anchors (provided by [`PandocVerso/Markup.lean`](PandocVerso/Markup.lean)).
+```markdown
+::: {#note-1 .callout role="note"}
+See [this term]{#sp-1 .highlight}.
+:::
+```
+
+Native Verso has no general attribute carrier for arbitrary blocks/inlines or intra-document `#id` targets. Dropping attributes silently breaks internal links and loses structure, while inventing a bespoke directive for every source construct would make the output brittle.
+
+`verso.lua` resolves this by mapping every standard Pandoc node to native Verso + `VersoManual` syntax and introducing just one symmetric container pair—`:::div` (block) and `{span}` (inline)—together with a `pandocAnchor` domain for `id` anchors (provided by [`PandocVerso/Markup.lean`](PandocVerso/Markup.lean)):
+
+```text
+:::div "note-1" +callout (role := "note")
+See {span "sp-1" +highlight}[this term].
+:::
+```
 
 ### 2. Theorems, proofs, and cross-references (Pandoc extensions → VersoBlueprint)
 
-Standard Pandoc has no native AST nodes for mathematical theorems, proofs, or theorem cross-references. In practice, authors rely on Pandoc ecosystem extensions—such as [Quarto](https://quarto.org/) (a scientific publishing system built on Pandoc), [pandoc-crossref](https://github.com/lierdakil/pandoc-crossref) (a Pandoc filter for numbering and cross-referencing), or LaTeX `amsthm` environments—which encode theorems and proofs as attributed `Div`s and cross-references as internal links.
+Standard Pandoc has no native AST nodes for mathematical theorems, proofs, or theorem cross-references. In practice, authors rely on Pandoc ecosystem extensions—such as [Quarto](https://quarto.org/) (a scientific publishing system built on Pandoc), [pandoc-crossref](https://github.com/lierdakil/pandoc-crossref) (a Pandoc filter for numbering and cross-referencing), or LaTeX `amsthm` environments—which encode theorems and proofs as attributed `Div`s and cross-references as internal links:
 
-Because projects that only want plain Verso should not depend on blueprint conventions, `verso-blueprint.lua` composes `verso.lua` as a second layer and overrides only those theorem/proof `Div`s (`:::definition`, `:::lemma_`, `:::proposition`, `:::theorem`, `:::corollary`, `:::proof`) and theorem cross-reference links (`{bpref}`).
+```markdown
+::: {#thm-succ}
+Every natural number $n$ satisfies $n + 0 = n$.
+:::
+
+::: {.proof}
+By induction on $n$. See [Theorem 1](#thm-succ).
+:::
+```
+
+Because projects that only want plain Verso should not depend on blueprint conventions, `verso-blueprint.lua` composes `verso.lua` as a second layer and overrides only those theorem/proof `Div`s (`:::definition`, `:::lemma_`, `:::proposition`, `:::theorem`, `:::corollary`, `:::proof`) and theorem cross-reference links (`{bpref}`):
+
+```text
+:::theorem "thm-succ"
+Every natural number $`n` satisfies $`n + 0 = n`.
+:::
+
+:::proof "thm-succ"
+By induction on $`n`. See {bpref "thm-succ"}[Theorem 1].
+:::
+```
 
 ### 3. Lean bindings and dependencies (`lean` / `uses` → `blueprint_attach`)
 
 When writing a mathematical document outside Lean (in Markdown, LaTeX, or Quarto), you usually do not want to put Lean declaration names (`lean`) or dependency annotations (`uses`, `proofUses`) inside the prose source—and once the prose is compiled to `.lean` by `verso-blueprint.lua`, you want to regenerate it freely without hand-editing generated files or adding `import VersoBlueprint` / `@[blueprint]` to your pure Lean library modules.
 
-[`PandocVerso/Attach.lean`](PandocVerso/Attach.lean) resolves this with the `blueprint_attach` command: a separate Lean bridge module attaches `lean`, `uses`, `proofUses`, and `autoDeps` to any generated blueprint label after the fact, and VersoBlueprint merges that metadata with the generated prose in its environment.
+[`PandocVerso/Attach.lean`](PandocVerso/Attach.lean) resolves this with `blueprint_attach`, letting a separate Lean bridge module attach formalization metadata to any generated blueprint label after the fact:
 
-For the complete node-by-node mapping and edge cases, see [`docs/spec.md`](docs/spec.md).
+```lean
+blueprint_attach "thm-succ" (lean := Nat.add_zero)
+```
+
+VersoBlueprint merges the attached metadata with the generated prose in its environment. For the complete node-by-node mapping and edge cases, see [`docs/spec.md`](docs/spec.md).
 
 ## Using in a Lean project
 
