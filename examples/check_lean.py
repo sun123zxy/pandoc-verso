@@ -41,6 +41,10 @@ def main():
     checked = 0
     with tempfile.TemporaryDirectory() as tmp:
         tmp_dir = Path(tmp)
+        # Query Lake once for the dynlibs/plugins required by VersoBlueprint and
+        # PandocVerso (e.g. MD4Lean's C FFI used when rendering Lean docstrings).
+        # Passing them directly to `lake env lean` avoids paying `lake lean`'s
+        # build-graph startup cost on every example file.
         probe = tmp_dir / "Probe.lean"
         probe.write_text("import VersoBlueprint\nimport PandocVerso\n", encoding="utf-8")
         setup_json = subprocess.run(
