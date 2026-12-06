@@ -63,6 +63,67 @@ blueprint_attach "lem-pending" (uses := ["def-foo"])
 
 The attached metadata merges cleanly with the statement/proof body emitted by `verso-blueprint.lua` in `VersoBlueprint`'s environment. See [`examples/edge-cases/blueprint-attach/expected.lean`](examples/edge-cases/blueprint-attach/expected.lean) for a complete runnable example.
 
+## Rendering to HTML
+
+`--standalone` follows Pandoc's *fragment vs. standalone document* convention: it wraps the Verso body with the `import`, `open`, and `#doc (Manual) "<title>" =>` header needed for a compilable `.lean` module—it does not produce HTML directly.
+
+To build an actual HTML site from the generated `.lean` file(s):
+
+### With VersoBlueprint (Layer 2)
+
+1. Add `PandocVerso` (and `VersoBlueprint`) plus a `Blueprint` library in `lakefile.toml`:
+
+   ```toml
+   [leanOptions]
+   weak.verso.blueprint.project = "MyProject"
+
+   [[require]]
+   name = "PandocVerso"
+   git = "https://github.com/sun123zxy/pandoc-verso.git"
+   rev = "main"
+
+   [[lean_lib]]
+   name = "Blueprint"
+   ```
+
+2. Generate chapter `.lean` module(s) with `--standalone`:
+
+   ```sh
+   pandoc --from=markdown --to=verso-blueprint.lua --standalone chapter.md -o Blueprint/Chapter.lean
+   ```
+
+3. *(Optional)* Add a bridge module (e.g. `Blueprint/ChapterAttach.lean`) using `blueprint_attach` to link Lean declarations from your library.
+
+4. Create a root `Blueprint.lean` that imports and includes the generated module(s):
+
+   ```lean
+   import VersoBlueprint
+   import VersoBlueprint.Commands.Graph
+   import VersoBlueprint.Commands.Summary
+   import Blueprint.Chapter
+   import Blueprint.ChapterAttach
+
+   open Verso.Genre Verso.Genre.Manual Informal
+
+   #doc (Manual) "MyProject Blueprint" =>
+
+   {blueprint_graph}
+   {blueprint_summary}
+
+   {include 0 Blueprint.Chapter}
+   ```
+
+5. Build the HTML site into `_out/` and preview it locally:
+
+   ```sh
+   lake exe vbp build
+   python3 -m http.server -d _out
+   ```
+
+### With plain Verso Manual (Layer 1)
+
+Pass the generated `#doc (Manual)` module to `Verso.Genre.Manual.manualMain` in a `lean_exe` (e.g. `def main := manualMain (%doc MyDoc)`) and run `lake exe <target>` to emit HTML. See [Verso](https://github.com/leanprover/verso) for full configuration options.
+
 ## Specification, examples, and tests
 
 - Full node-by-node specification with examples: [`docs/spec.md`](docs/spec.md)
