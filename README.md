@@ -65,7 +65,7 @@ The attached metadata merges cleanly with the statement/proof body emitted by `v
 
 ## Rendering to HTML
 
-`--standalone` follows Pandoc's *fragment vs. standalone document* convention: it wraps the Verso body with the `import`, `open`, and `#doc (Manual) "<title>" =>` header needed for a compilable `.lean` module—it does not produce HTML directly.
+By default, `pandoc-verso` outputs only the Verso document body so you can embed it into an existing `.lean` file. Passing `--standalone` (`-s`) prepends the `import`, `open`, and `#doc (Manual) "<title>" =>` header to produce a complete, compilable `.lean` module—it does not render HTML by itself.
 
 To build an actual HTML site from the generated `.lean` file(s):
 
