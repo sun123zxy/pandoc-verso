@@ -4,8 +4,8 @@
 Discovers example directories anywhere under examples/ containing an input file:
   - input.{md,tex,json,qmd}              input document (format inferred from extension)
   - args.txt (optional)                  extra pandoc flags (plus --stdin to feed via stdin)
-  - expected.{verso,lean,err}            Layer 1 (verso.lua) expectation
-  - blueprint-expected.{verso,lean,err}  Layer 2 (verso-blueprint.lua) expectation
+  - expected.{verso,lean,err}            generic Verso (filters/verso.lua) expectation
+  - blueprint-expected.{verso,lean,err}  VersoBlueprint (filters/verso-blueprint.lua) expectation
 
 An example directory may supply Layer 1, Layer 2, or both side by side.
 """
@@ -22,8 +22,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES_ROOT = ROOT / "examples"
 WRITERS = [
-    ("verso", ROOT / "verso.lua", "expected."),
-    ("blueprint", ROOT / "verso-blueprint.lua", "blueprint-expected."),
+    ("verso", ROOT / "filters" / "verso.lua", "expected."),
+    ("blueprint", ROOT / "filters" / "verso-blueprint.lua", "blueprint-expected."),
 ]
 INPUT_FORMATS = {
     ".json": "json",

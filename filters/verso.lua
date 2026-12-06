@@ -6,8 +6,8 @@
 --   - No filesystem access, no path prefixing, no hidden file-level options.
 --
 -- Usage:
---   pandoc --from=json --to=verso.lua notes.json
---   pandoc --from=json --to=verso.lua --standalone notes.json
+--   pandoc --from=json --to=filters/verso.lua notes.json
+--   pandoc --from=json --to=filters/verso.lua --standalone notes.json
 --
 -- This file also returns a module table so Layer 2 writers (such as
 -- `verso-blueprint.lua`) can compose it via `dofile(...)`.

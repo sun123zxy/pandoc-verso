@@ -8,13 +8,13 @@ Requires **Pandoc 3.x** (tested with Pandoc 3.14).
 
 ```sh
 # Convert Markdown or LaTeX directly into a Verso body fragment
-pandoc --from=markdown --to=verso.lua example.md
+pandoc --from=markdown --to=filters/verso.lua example.md
 
 # Convert Pandoc JSON into a VersoBlueprint body fragment
-pandoc --from=json --to=verso-blueprint.lua notes.json
+pandoc --from=json --to=filters/verso-blueprint.lua notes.json
 
 # Add Lean imports, opens, and `#doc (Manual) "<title>" =>` for a complete `.lean` file
-pandoc --from=json --to=verso-blueprint.lua --standalone notes.json
+pandoc --from=json --to=filters/verso-blueprint.lua --standalone notes.json
 ```
 
 By default, the writer emits only the Verso document body so you can embed it into an existing `.lean` file. Passing `--standalone` (`-s`) prepends the Lean module header to produce a complete, compilable `.lean` file (to render that file into HTML, see [Using in a Lean project](#using-in-a-lean-project)).
@@ -23,7 +23,7 @@ By default, the writer emits only the Verso document body so you can embed it in
 
 [Verso](https://github.com/leanprover/verso) is Lean 4's native document language for manuals and technical prose, while [VersoBlueprint](https://github.com/leanprover/verso-blueprint) extends Verso for mathematical formalization blueprints—adding theorems, proofs, cross-references, dependency graphs, and Lean formalization status tracking.
 
-Translating Pandoc documents into Verso and VersoBlueprint raises three distinct design problems, which `pandoc-verso` resolves in two composable writer layers (`verso.lua` and `verso-blueprint.lua`) plus a small Lean companion library:
+Translating Pandoc documents into Verso and VersoBlueprint raises three distinct design problems, which `pandoc-verso` resolves in two composable writer layers (`filters/verso.lua` and `filters/verso-blueprint.lua`) plus a small Lean companion library:
 
 ### Attributes, `Div`, and `Span` (standard Pandoc, absent from Verso)
 
@@ -111,7 +111,7 @@ To compile generated `.lean` modules and render an HTML site, add `PandocVerso` 
 2. **Generate chapter `.lean` module(s) with `--standalone`**:
 
    ```sh
-   pandoc --from=markdown --to=verso-blueprint.lua --standalone chapter.md -o Blueprint/Chapter.lean
+   pandoc --from=markdown --to=filters/verso-blueprint.lua --standalone chapter.md -o Blueprint/Chapter.lean
    ```
 
 3. **(Optional) Attach Lean declarations in a bridge module** (e.g. `Blueprint/ChapterAttach.lean`):
@@ -161,7 +161,7 @@ To compile generated `.lean` modules and render an HTML site, add `PandocVerso` 
 
 ### With plain Verso Manual
 
-Generate `.lean` module(s) with `--to=verso.lua --standalone`, require `PandocVerso` in `lakefile.toml`, and pass `%doc MyDoc` to `Verso.Genre.Manual.manualMain` in a `lean_exe` (then run `lake exe <target>` to emit HTML). See [Verso](https://github.com/leanprover/verso) for full configuration options.
+Generate `.lean` module(s) with `--to=filters/verso.lua --standalone`, require `PandocVerso` in `lakefile.toml`, and pass `%doc MyDoc` to `Verso.Genre.Manual.manualMain` in a `lean_exe` (then run `lake exe <target>` to emit HTML). See [Verso](https://github.com/leanprover/verso) for full configuration options.
 
 ## Examples and tests
 

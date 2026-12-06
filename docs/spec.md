@@ -1,6 +1,6 @@
 # Pandoc AST to Verso Specification
 
-`pandoc-verso` is a pure single-document **[Pandoc 3 Custom Lua Writer](https://pandoc.org/custom-writers.html)** (`--to=verso.lua`, `--to=verso-blueprint.lua`) that converts a self-contained [Pandoc AST](https://pandoc.org/lua-filters.html#pandoc-ast) directly into [Lean Verso](https://github.com/leanprover/verso) source text without routing through Markdown or Djot.
+`pandoc-verso` is a pure single-document **[Pandoc 3 Custom Lua Writer](https://pandoc.org/custom-writers.html)** (`--to=filters/verso.lua`, `--to=filters/verso-blueprint.lua`) that converts a self-contained [Pandoc AST](https://pandoc.org/lua-filters.html#pandoc-ast) directly into [Lean Verso](https://github.com/leanprover/verso) source text without routing through Markdown or Djot.
 
 Cross-document assembly and multi-file link rewriting are intentionally out of scope (left to upper-layer tooling).
 
@@ -8,8 +8,8 @@ Cross-document assembly and multi-file link rewriting are intentionally out of s
 
 1. **Minimal Verso surface**: Target native [Verso](https://github.com/leanprover/verso), `VersoManual`, and [VersoBlueprint](https://github.com/leanprover/verso-blueprint/blob/main/doc/MANUAL.md) syntax. The only custom Verso markup extensions are one symmetric container pair—`:::div` (block) and `{span}` (inline)—plus the `pandocAnchor` domain, defined in [`PandocVerso/Markup.lean`](../PandocVerso/Markup.lean).
 2. **Two composable layers**:
-   - **`verso.lua`**: Pure generic Pandoc AST → Verso writer (zero filesystem access, zero hidden options).
-   - **`verso-blueprint.lua`**: Composes `verso.lua` and overrides only theorem/proof `Div`s and theorem cross-reference `Link`s (`{bpref}`).
+   - **`filters/verso.lua`**: Pure generic Pandoc AST → Verso writer (zero filesystem access, zero hidden options).
+   - **`filters/verso-blueprint.lua`**: Composes `filters/verso.lua` and overrides only theorem/proof `Div`s and theorem cross-reference `Link`s (`{bpref}`).
 3. **Decoupled formalization metadata**: [`PandocVerso/Attach.lean`](../PandocVerso/Attach.lean) provides `blueprint_attach` so Lean declaration bindings (`lean`) and dependency edges (`uses`, `proofUses`) can be attached from a separate Lean module without hand-editing generated Verso prose or importing `VersoBlueprint` into pure Lean libraries.
 4. **Transparent content**: Preserve authored/upstream text, numbering, and title spans verbatim.
 5. **Strict intra-document references**: Every `#fragment` link emits a Verso reference so missing anchors fail the Verso build loudly.
@@ -23,7 +23,7 @@ Following Pandoc's standard [fragment vs standalone](https://pandoc.org/MANUAL.h
 
 ---
 
-## `verso.lua`: Standard Pandoc AST → Verso
+## `filters/verso.lua`: Standard Pandoc AST → Verso
 
 ### Paragraphs, line blocks, and escaping
 
@@ -308,7 +308,7 @@ Text with a note.[^1]
 
 ---
 
-## `verso-blueprint.lua`: VersoBlueprint specialization
+## `filters/verso-blueprint.lua`: VersoBlueprint specialization
 
 Composes `verso.lua` and specializes theorems, proofs, and theorem cross-references for [VersoBlueprint](https://github.com/leanprover/verso-blueprint/blob/main/doc/GETTING_STARTED.md#choose-labels-first).
 

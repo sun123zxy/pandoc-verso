@@ -5,8 +5,8 @@
 --   3. Intra-document statement Links (`#def-*`, `#lem-*`, `#prp-*`, `#thm-*`, `#cor-*`) -> `{bpref "<id>"}[...]`
 --
 -- Usage:
---   pandoc --from=json --to=verso-blueprint.lua notes.json
---   pandoc --from=json --to=verso-blueprint.lua --standalone notes.json
+--   pandoc --from=json --to=filters/verso-blueprint.lua notes.json
+--   pandoc --from=json --to=filters/verso-blueprint.lua --standalone notes.json
 
 local script_dir = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
 local verso = dofile(script_dir .. "verso.lua")
