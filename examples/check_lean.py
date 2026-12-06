@@ -36,6 +36,14 @@ def main():
         check=True,
     ).stdout.strip()
 
+    dynlib_args = []
+    md4_lib_dir = LEAN_DIR / ".lake" / "packages" / "MD4Lean" / ".lake" / "build" / "lib"
+    for candidate in ("libMD4Lean_MD4Lean.so", "libMD4Lean_MD4Lean.dylib"):
+        p = md4_lib_dir / candidate
+        if p.is_file():
+            dynlib_args.extend(["--load-dynlib", str(p)])
+            break
+
     failures = []
     checked = 0
     with tempfile.TemporaryDirectory() as tmp:
@@ -51,7 +59,7 @@ def main():
             target = tmp_dir / f"Case_{checked}.lean"
             target.write_text(content, encoding="utf-8")
             proc = subprocess.run(
-                ["lake", "env", "lean", "-R", str(tmp_dir), str(target)],
+                ["lake", "env", "lean", *dynlib_args, "-R", str(tmp_dir), str(target)],
                 cwd=LEAN_DIR,
                 env=env,
                 text=True,
