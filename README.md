@@ -47,7 +47,7 @@ See {span "sp-1" +highlight}[this term].
 
 ### Theorems, proofs, and cross-references (Pandoc extensions → VersoBlueprint)
 
-Standard Pandoc has no native AST nodes for mathematical theorems, proofs, or theorem cross-references. In practice, authors rely on Pandoc ecosystem extensions—such as [Quarto](https://quarto.org/) (a scientific publishing system built on Pandoc), [pandoc-crossref](https://github.com/lierdakil/pandoc-crossref) (a Pandoc filter for numbering and cross-referencing), or LaTeX `amsthm` environments—which encode theorems and proofs as attributed `Div`s and cross-references as internal links:
+Standard Pandoc has no native AST nodes for mathematical theorems, proofs, or theorem cross-references. In practice, authors rely on Pandoc ecosystem extensions—such as [Quarto](https://quarto.org/) (a scientific publishing system built on Pandoc), [pandoc-crossref](https://github.com/lierdakil/pandoc-crossref) (a Pandoc filter for numbering and cross-referencing), or LaTeX `amsthm` environments. In source documents, authors write cross-references like `@thm-succ` (or `\ref{thm-succ}` in LaTeX), and these extensions rewrite them into attributed `Div`s and internal links (`[Theorem 1](#thm-succ)`) in the Pandoc AST:
 
 ```markdown
 ::: {#thm-succ}
@@ -55,11 +55,13 @@ Every natural number $n$ satisfies $n + 0 = n$.
 :::
 
 ::: {.proof}
-By induction on $n$. See [Theorem 1](#thm-succ).
+By induction on $n$.
 :::
+
+By [Theorem 1](#thm-succ), zero is a right identity.
 ```
 
-Because projects that only want plain Verso should not depend on blueprint conventions, `verso-blueprint.lua` composes `verso.lua` as a second layer and overrides only those theorem/proof `Div`s (`:::definition`, `:::lemma_`, `:::proposition`, `:::theorem`, `:::corollary`, `:::proof`) and theorem cross-reference links (`{bpref}`):
+Because projects that only want plain Verso (or depend only on plain Pandoc) should not take on blueprint conventions, `verso-blueprint.lua` composes `verso.lua` as a second layer and overrides only those theorem/proof `Div`s (`:::definition`, `:::lemma_`, `:::proposition`, `:::theorem`, `:::corollary`, `:::proof`, automatically binding each `.proof` to the preceding theorem's label) and theorem cross-reference links (`{bpref}`):
 
 ```text
 :::theorem "thm-succ"
@@ -67,8 +69,10 @@ Every natural number $`n` satisfies $`n + 0 = n`.
 :::
 
 :::proof "thm-succ"
-By induction on $`n`. See {bpref "thm-succ"}[Theorem 1].
+By induction on $`n`.
 :::
+
+By {bpref "thm-succ"}[Theorem 1], zero is a right identity.
 ```
 
 ### Lean bindings and dependencies (`lean` / `uses` → `blueprint_attach`)
@@ -161,14 +165,7 @@ Generate `.lean` module(s) with `--to=verso.lua --standalone`, require `PandocVe
 
 ## Examples and tests
 
-Human-readable examples double as golden tests, organized by Pandoc input format under [`examples/`](examples/):
-
-- [`examples/markdown/showcase/`](examples/markdown/showcase/) — comprehensive Markdown showcase (`input.md` → `expected.verso` & `blueprint-expected.verso`)
-- [`examples/markdown/chinese/`](examples/markdown/chinese/) — Chinese text, nested lists, citations, and nested footnotes
-- [`examples/tex/showcase/`](examples/tex/showcase/) — standalone LaTeX `amsthm` paper (`input.tex` → `expected.lean` & `blueprint-expected.lean`)
-- [`examples/quarto/showcase/`](examples/quarto/showcase/) — standalone Quarto document (`input.qmd` → `quarto render --to json` → `expected.lean` & `blueprint-expected.lean`)
-- [`examples/json/showcase/`](examples/json/showcase/) — Pandoc JSON AST sample (`input.json` → `expected.verso` & `blueprint-expected.verso`)
-- [`examples/edge-cases/`](examples/edge-cases/) — focused parser, escaping, `blueprint_attach`, and error edge cases
+Human-readable examples under [`examples/`](examples/) double as golden tests:
 
 ```sh
 python3 examples/test.py                # Run all golden tests (Pandoc + Quarto)

@@ -6,12 +6,13 @@ Cross-document assembly and multi-file link rewriting are intentionally out of s
 
 ## Design principles
 
-1. **Minimal Verso surface**: Target native [Verso](https://github.com/leanprover/verso), `VersoManual`, and [VersoBlueprint](https://github.com/leanprover/verso-blueprint/blob/main/doc/MANUAL.md) syntax. The only custom Verso extensions are one symmetric container pair—`:::div` (block) and `{span}` (inline)—defined in [`PandocVerso/Markup.lean`](../PandocVerso/Markup.lean).
-2. **Two-layer composition**:
-   - **Layer 1 (`verso.lua`)**: Pure generic Pandoc AST → Verso writer (zero filesystem access, zero hidden options).
-   - **Layer 2 (`verso-blueprint.lua`)**: Composes `verso.lua` and overrides only statement/proof `Div`s and intra-document statement `Link`s (`{bpref}`).
-3. **Transparent content**: Preserve authored/upstream text, numbering, and title spans verbatim.
-4. **Strict intra-document references**: Every `#fragment` link emits a Verso reference so missing anchors fail the Verso build loudly.
+1. **Minimal Verso surface**: Target native [Verso](https://github.com/leanprover/verso), `VersoManual`, and [VersoBlueprint](https://github.com/leanprover/verso-blueprint/blob/main/doc/MANUAL.md) syntax. The only custom Verso markup extensions are one symmetric container pair—`:::div` (block) and `{span}` (inline)—plus the `pandocAnchor` domain, defined in [`PandocVerso/Markup.lean`](../PandocVerso/Markup.lean).
+2. **Two composable layers**:
+   - **`verso.lua`**: Pure generic Pandoc AST → Verso writer (zero filesystem access, zero hidden options).
+   - **`verso-blueprint.lua`**: Composes `verso.lua` and overrides only theorem/proof `Div`s and theorem cross-reference `Link`s (`{bpref}`).
+3. **Decoupled formalization metadata**: [`PandocVerso/Attach.lean`](../PandocVerso/Attach.lean) provides `blueprint_attach` so Lean declaration bindings (`lean`) and dependency edges (`uses`, `proofUses`) can be attached from a separate Lean module without hand-editing generated Verso prose or importing `VersoBlueprint` into pure Lean libraries.
+4. **Transparent content**: Preserve authored/upstream text, numbering, and title spans verbatim.
+5. **Strict intra-document references**: Every `#fragment` link emits a Verso reference so missing anchors fail the Verso build loudly.
 
 ## Output modes
 
@@ -22,7 +23,7 @@ Following Pandoc's standard [fragment vs standalone](https://pandoc.org/MANUAL.h
 
 ---
 
-## Layer 1 (`verso.lua`): Standard Pandoc AST → Verso
+## `verso.lua`: Standard Pandoc AST → Verso
 
 ### Paragraphs, line blocks, and escaping
 
@@ -307,17 +308,19 @@ Text with a note.[^1]
 
 ---
 
-## Layer 2 (`verso-blueprint.lua`): VersoBlueprint specialization
+## `verso-blueprint.lua`: VersoBlueprint specialization
 
-Composes `verso.lua` and specializes theorem-like statements, proofs, and statement links for [VersoBlueprint](https://github.com/leanprover/verso-blueprint/blob/main/doc/GETTING_STARTED.md#choose-labels-first).
+Composes `verso.lua` and specializes theorems, proofs, and theorem cross-references for [VersoBlueprint](https://github.com/leanprover/verso-blueprint/blob/main/doc/GETTING_STARTED.md#choose-labels-first).
 
-### Statements and proofs
+### Theorems, proofs, and cross-references
 
-- **Statements**: A `Div` whose `id` prefix (before `-` or `:`) is `def`, `prp`, `lem`, `thm`, or `cor`, or whose `classes` contain `definition`, `proposition`, `lemma`, `corollary`, or `theorem` (specific subclasses checked before `theorem`) emits `:::definition`, `:::proposition`, `:::lemma_`, `:::theorem`, or `:::corollary`. An unlabeled statement raises an error. Content is converted transparently.
+Upstream Pandoc extensions—such as [Quarto](https://quarto.org/), [pandoc-crossref](https://github.com/lierdakil/pandoc-crossref), and LaTeX `amsthm`—represent theorems and proofs as attributed `Div`s and rewrite source cross-references (`@thm-1`, `\ref{thm:1}`) into internal `#fragment` links in the Pandoc AST. `verso-blueprint.lua` maps them as follows:
+
+- **Theorems / statements**: A `Div` whose `id` prefix (before `-` or `:`) is `def`, `prp`, `lem`, `thm`, or `cor`, or whose `classes` contain `definition`, `proposition`, `lemma`, `corollary`, or `theorem` (specific subclasses checked before `theorem`) emits `:::definition`, `:::proposition`, `:::lemma_`, `:::theorem`, or `:::corollary`. An unlabeled statement raises an error. Content is converted transparently.
 - **Proofs**: A `Div` with class `proof` (and not `remark` or `solution`) binds to the most recent statement and emits `:::proof "<statement-id>"`. Proofs nested inside a statement are emitted immediately after that statement. A proof with no preceding statement raises an error.
-- **Statement links**: Intra-document `#fragment` links with a statement prefix (`def`/`prp`/`lem`/`thm`/`cor` + `-`/`:`) emit `{bpref "<id>"}[text]`.
+- **Theorem cross-references**: Intra-document `#fragment` links with a statement prefix (`def`/`prp`/`lem`/`thm`/`cor` + `-`/`:`) emit `{bpref "<id>"}[text]`.
 
-**Pandoc Markdown**
+**Pandoc Markdown (post-extension AST)**
 
 ```markdown
 :::: {#thm-1 .theorem}
@@ -348,3 +351,23 @@ See [Theorem 1](#thm-1) and [Intro](#sec-intro).
 See {bpref "thm-1"}[Theorem 1] and {ref "sec-intro"}[Intro].
 :::
 ```
+
+### External blueprint attachment (`blueprint_attach`)
+
+[`PandocVerso/Attach.lean`](../PandocVerso/Attach.lean) provides a Lean 4 command for attaching formalization metadata to blueprint labels declared in generated Verso files without modifying either the generated prose or the Lean library modules:
+
+```lean
+blueprint_attach "<label>"
+  (lean := <decl>)              -- optional: Lean constant name
+  (uses := ["<l1>", ...])       -- optional: explicit statement dependencies
+  (proofUses := ["<l2>", ...])  -- optional: explicit proof dependencies
+  (autoDeps := <true|false>)    -- optional: auto-infer uses/proofUses from <decl>
+```
+
+Options may appear in any order and are all optional:
+
+- When `(lean := <decl>)` is provided, `blueprint_attach` resolves `<decl>` in the current Lean environment, snapshots its declaration info and rendered docstring via `Informal.externalRefSnapshotAtCurrentDir`, and—unless `(autoDeps := false)` or `weak.verso.blueprint.autoDeps` is disabled—automatically infers `uses` and `proofUses` via `Informal.DependencyAnalysis.infer` (explicit `uses` / `proofUses` are merged with inferred ones).
+- When `(lean := ...)` is omitted, `blueprint_attach` records informal `uses` / `proofUses` edges for an unformalized node.
+- Metadata is contributed into `VersoBlueprint`'s environment via `Informal.Environment.contributeRecord` / `contribute`, merging cleanly with the statement and proof prose emitted by `verso-blueprint.lua`.
+
+See [`examples/edge-cases/blueprint-attach/expected.lean`](../examples/edge-cases/blueprint-attach/expected.lean) for a complete runnable example.
