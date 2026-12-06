@@ -25,7 +25,7 @@ By default, the writer emits only the Verso document body so you can embed it in
 
 Translating Pandoc documents into Verso and VersoBlueprint raises three distinct design problems, which `pandoc-verso` resolves in two composable writer layers (`verso.lua` and `verso-blueprint.lua`) plus a small Lean companion library:
 
-### 1. Attributes, `Div`, and `Span` (standard Pandoc, absent from Verso)
+### Attributes, `Div`, and `Span` (standard Pandoc, absent from Verso)
 
 In [Pandoc](https://pandoc.org/) Markdown, fenced `Div` blocks and bracketed `Span` inlines can carry **attributes**—an `#id` anchor, `.class` names, and `key="value"` pairs:
 
@@ -45,7 +45,7 @@ See {span "sp-1" +highlight}[this term].
 :::
 ```
 
-### 2. Theorems, proofs, and cross-references (Pandoc extensions → VersoBlueprint)
+### Theorems, proofs, and cross-references (Pandoc extensions → VersoBlueprint)
 
 Standard Pandoc has no native AST nodes for mathematical theorems, proofs, or theorem cross-references. In practice, authors rely on Pandoc ecosystem extensions—such as [Quarto](https://quarto.org/) (a scientific publishing system built on Pandoc), [pandoc-crossref](https://github.com/lierdakil/pandoc-crossref) (a Pandoc filter for numbering and cross-referencing), or LaTeX `amsthm` environments—which encode theorems and proofs as attributed `Div`s and cross-references as internal links:
 
@@ -71,7 +71,7 @@ By induction on $`n`. See {bpref "thm-succ"}[Theorem 1].
 :::
 ```
 
-### 3. Lean bindings and dependencies (`lean` / `uses` → `blueprint_attach`)
+### Lean bindings and dependencies (`lean` / `uses` → `blueprint_attach`)
 
 When writing a mathematical document outside Lean (in Markdown, LaTeX, or Quarto), you usually do not want to put Lean declaration names (`lean`) or dependency annotations (`uses`, `proofUses`) inside the prose source—and once the prose is compiled to `.lean` by `verso-blueprint.lua`, you want to regenerate it freely without hand-editing generated files or adding `import VersoBlueprint` / `@[blueprint]` to your pure Lean library modules.
 
