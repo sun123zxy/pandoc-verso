@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Verify that PandocVerso builds and every golden example elaborates in Lean 4."""
 
+import json
 import os
 import subprocess
 import sys
@@ -36,18 +37,29 @@ def main():
         check=True,
     ).stdout.strip()
 
-    dynlib_args = []
-    md4_lib_dir = LEAN_DIR / ".lake" / "packages" / "MD4Lean" / ".lake" / "build" / "lib"
-    for candidate in ("libMD4Lean_MD4Lean.so", "libMD4Lean_MD4Lean.dylib"):
-        p = md4_lib_dir / candidate
-        if p.is_file():
-            dynlib_args.extend(["--load-dynlib", str(p)])
-            break
-
     failures = []
     checked = 0
     with tempfile.TemporaryDirectory() as tmp:
         tmp_dir = Path(tmp)
+        probe = tmp_dir / "Probe.lean"
+        probe.write_text("import VersoBlueprint\nimport PandocVerso\n", encoding="utf-8")
+        setup_json = subprocess.run(
+            ["lake", "setup-file", str(probe)],
+            cwd=LEAN_DIR,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            check=True,
+        ).stdout
+        setup = json.loads(setup_json)
+        lean_args = []
+        for dynlib in setup.get("dynlibs", []):
+            path = dynlib["path"] if isinstance(dynlib, dict) else dynlib
+            lean_args.extend(["--load-dynlib", path])
+        for plugin in setup.get("plugins", []):
+            path = plugin["path"] if isinstance(plugin, dict) else plugin
+            lean_args.extend(["--plugin", path])
+
         env = {**os.environ, "LEAN_PATH": f"{tmp_dir}:{lean_path}"}
         for exp in sorted(EXAMPLES.rglob("*expected.*")):
             if exp.suffix == ".err":
@@ -59,7 +71,7 @@ def main():
             target = tmp_dir / f"Case_{checked}.lean"
             target.write_text(content, encoding="utf-8")
             proc = subprocess.run(
-                ["lake", "env", "lean", *dynlib_args, "-R", str(tmp_dir), str(target)],
+                ["lake", "env", "lean", *lean_args, "-R", str(tmp_dir), str(target)],
                 cwd=LEAN_DIR,
                 env=env,
                 text=True,
