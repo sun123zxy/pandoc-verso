@@ -63,6 +63,9 @@ def main():
         for plugin in setup.get("plugins", []):
             path = plugin["path"] if isinstance(plugin, dict) else plugin
             lean_args.extend(["--plugin", path])
+        for opt_key, opt_val in setup.get("options", {}).items():
+            val_str = str(opt_val).lower() if isinstance(opt_val, bool) else str(opt_val)
+            lean_args.append(f"-D{opt_key}={val_str}")
 
         env = {**os.environ, "LEAN_PATH": f"{tmp_dir}:{lean_path}"}
         for exp in sorted(EXAMPLES.rglob("*expected.*")):

@@ -50,10 +50,6 @@ private def pushUniqueUseRef (refs : Array Informal.Data.UseRef) (ref : Informal
     Array Informal.Data.UseRef :=
   if refs.any (·.label == ref.label) then refs else refs.push ref
 
-private def appendUniqueUseRefs (base extra : Array Informal.Data.UseRef) :
-    Array Informal.Data.UseRef :=
-  extra.foldl pushUniqueUseRef base
-
 private def elabAttachOptions (opts : Array (TSyntax `blueprintAttachOption)) :
     CoreM AttachConfig := do
   let mut cfg : AttachConfig := {}
@@ -95,11 +91,16 @@ def elabBlueprintAttach : CommandElab := fun stx => do
       let some position := stx.getPos?
         | throwError "'blueprint_attach' requires a stable source position"
       let source ← Informal.Data.SourceLocation.ofSyntax? stx
+      let project ← Informal.Environment.sourceProject
+      let moduleName ← getMainModule
+
+      let manualUses : Array Informal.SourceData.UseDeclaration :=
+        cfg.uses.map (fun ref => { node := label, role := `statement, reference := ref }) ++
+        cfg.proofUses.map (fun ref => { node := label, role := `proof, reference := ref })
 
       if cfg.decls.isEmpty then
         let _ ← Informal.Environment.contribute label {
-          statementUses := cfg.uses
-          proofUses := cfg.proofUses
+          uses := manualUses
         }
       else
         for ((decl, declRef), slot) in cfg.decls.zipIdx do
@@ -113,42 +114,43 @@ def elabBlueprintAttach : CommandElab := fun stx => do
 
           let inferred ←
             if Informal.DependencyAnalysis.enabled opts cfg.autoDeps then
-              Informal.DependencyAnalysis.infer decl info
+              Informal.DependencyAnalysis.inferDeclUses label #[decl]
             else
-              pure {}
+              pure #[]
 
-          let inferredStmtRefs : Array Informal.Data.UseRef :=
-            inferred.statement.map fun lbl => { label := lbl, origin := .automatic }
-          let stmtUses :=
-            if slot == 0 then appendUniqueUseRefs inferredStmtRefs cfg.uses
-            else inferredStmtRefs
-          let stmtLabels := Informal.Data.UseRef.labels stmtUses
-          let proofInferredRefs : Array Informal.Data.UseRef :=
-            inferred.proof.filter (fun lbl => !stmtLabels.contains lbl)
-              |>.map fun lbl => { label := lbl, origin := .automatic }
-          let proofUses :=
-            if slot == 0 then appendUniqueUseRefs proofInferredRefs cfg.proofUses
-            else proofInferredRefs
+          let uses :=
+            if slot == 0 then
+              manualUses.foldl (init := inferred) fun acc u =>
+                if acc.any (fun e => e.role == u.role && e.reference.label == u.reference.label) then
+                  acc
+                else
+                  acc.push u
+            else
+              inferred
 
-          let extRef ← Informal.externalRefSnapshotAtCurrentDir opts
+          let extRef ← Informal.registerExternalRefAtCurrentDir opts
             (Informal.Data.ExternalRef.ofName decl .blueprintAttr)
 
           let fact : Informal.Contributions.Record := {
             id := {
-              moduleName := ← getMainModule
+              moduleName
               producer := `pandoc_verso.blueprint_attach
               subject := decl
               site := position.byteIdx
               slot := slot
             }
             label
-            references := #[extRef]
+            nativeAssociations := #[{
+              realization := ⟨label, `lean⟩
+              context := ⟨`lean, project⟩
+              placement := `statement
+              reference := extRef
+            }]
             priority := none
             source
           }
           let _ ← Informal.Environment.contributeRecord fact {
-            statementUses := stmtUses
-            proofUses := proofUses
+            uses
           }
   | _ => throwUnsupportedSyntax
 

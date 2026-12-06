@@ -366,7 +366,7 @@ blueprint_attach "<label>"
 
 Options may appear in any order and are all optional:
 
-- When `(lean := <decl>)` is provided, `blueprint_attach` resolves `<decl>` in the current Lean environment, snapshots its declaration info and rendered docstring via `Informal.externalRefSnapshotAtCurrentDir`, and—unless `(autoDeps := false)` or `weak.verso.blueprint.autoDeps` is disabled—automatically infers `uses` and `proofUses` via `Informal.DependencyAnalysis.infer` (explicit `uses` / `proofUses` are merged with inferred ones).
+- When `(lean := <decl>)` is provided, `blueprint_attach` resolves `<decl>` in the current Lean environment, snapshots its declaration info and rendered docstring via `Informal.registerExternalRefAtCurrentDir`, and—unless `(autoDeps := false)` or `weak.verso.blueprint.autoDeps` is disabled—automatically infers `uses` and `proofUses` via `Informal.DependencyAnalysis.inferDeclUses` (explicit `uses` / `proofUses` are merged with inferred ones).
 - When `(lean := ...)` is omitted, `blueprint_attach` records informal `uses` / `proofUses` edges for an unformalized node.
 - Metadata is contributed into `VersoBlueprint`'s environment via `Informal.Environment.contributeRecord` / `contribute`, merging cleanly with the statement and proof prose emitted by `verso-blueprint.lua`.
 
