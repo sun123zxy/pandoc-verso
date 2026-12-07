@@ -301,7 +301,7 @@ function M.make_writer(overrides)
         local alt = el.attributes.alt or pandoc.utils.stringify(el.caption)
         alt = (alt:gsub("[\r\n]+", " "):match("^%s*(.-)%s*$"))
         local rendered = "![" .. escape_verso_text(alt) .. "](" .. escape_url(el.src) .. ")"
-        local attr = el.attr:clone()
+        local attr = claim_anchor(el.attr):clone()
         -- Drop standard image presentation attributes when deciding whether to wrap in {span}.
         attr.attributes.alt = nil
         attr.attributes.width = nil
@@ -312,6 +312,7 @@ function M.make_writer(overrides)
         return wrap_span(attr, rendered)
       end,
       Link = function(el)
+        local attr = claim_anchor(el.attr):clone()
         local shown = render_inlines(el.content)
         local rendered
         local raw_frag = el.target:match("^#(.+)$")
@@ -326,7 +327,6 @@ function M.make_writer(overrides)
           local label = shown ~= "" and shown or escape_verso_text(el.target)
           rendered = "[" .. label .. "](" .. escape_url(el.target) .. ")"
         end
-        local attr = el.attr:clone()
         if el.title ~= "" then
           attr.attributes.title = el.title
         end
@@ -397,6 +397,9 @@ function M.make_writer(overrides)
       local rendered = {}
       for _, b in ipairs(blocks) do
         local s = render_block(b)
+        if overrides.after_block then
+          overrides.after_block(b, s, ctx)
+        end
         if s ~= "" then
           rendered[#rendered + 1] = s
         end
@@ -467,7 +470,7 @@ function M.make_writer(overrides)
         return table.concat(paras, "\n\n")
       end,
       CodeBlock = function(el)
-        return wrap_div(el.attr, code_block(el.text))
+        return wrap_div(claim_anchor(el.attr), code_block(el.text))
       end,
       RawBlock = function(el)
         return code_block(el.text)
