@@ -168,10 +168,8 @@ Generate `.lean` module(s) with `--to=filters/verso.lua --standalone`, require `
 Human-readable examples under [`examples/`](examples/) each provide a self-contained `test.sh` script:
 
 ```sh
-python3 examples/test.py                # Run all example test.sh scripts (Pandoc + Quarto)
-python3 examples/test.py --only pandoc  # Run only Pandoc tests (no Quarto needed)
-python3 examples/test.py --only quarto  # Run only Quarto tests
-python3 examples/check_lean.py          # Elaborate all golden outputs in Lean 4
+bash examples/test.sh           # Run all example tests (Pandoc + Quarto)
+python3 examples/check_lean.py  # Elaborate all golden outputs in Lean 4
 ```
 
 ## License
