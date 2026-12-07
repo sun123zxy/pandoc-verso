@@ -97,6 +97,7 @@ function M.make_writer(overrides)
         if kind then
           assert(el.identifier ~= "", "unlabeled " .. kind .. " environment")
           ctx.last_statement = el.identifier
+          ctx.claim_anchor(el.attr)
           local body_blocks = {}
           local nested_proofs = {}
           for _, child in ipairs(el.content) do

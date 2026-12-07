@@ -187,6 +187,7 @@ function M.make_writer(overrides)
       opts = opts,
       notes = {},
       header_stack = {},
+      seen_anchors = {},
       top_level = true,
     }
     if overrides.init then
@@ -202,6 +203,19 @@ function M.make_writer(overrides)
       end
       return make_role("ref " .. quote_lean_string(fragment) .. " (domain := pandocAnchor)", shown)
     end
+
+    local function claim_anchor(attr)
+      if attr.identifier == "" then
+        return attr
+      end
+      if ctx.seen_anchors[attr.identifier] then
+        pandoc.log.warn("duplicate anchor id '" .. attr.identifier .. "' dropped")
+        return pandoc.Attr("", attr.classes, attr.attributes)
+      end
+      ctx.seen_anchors[attr.identifier] = true
+      return attr
+    end
+    ctx.claim_anchor = claim_anchor
 
     local function wrap_span(attr, content)
       if not is_attributed(attr) then
@@ -245,7 +259,7 @@ function M.make_writer(overrides)
         return wrap_delimited("*", render_inlines(el.content))
       end,
       Code = function(el)
-        return wrap_span(el.attr, fence_backticks(el.text))
+        return wrap_span(claim_anchor(el.attr), fence_backticks(el.text))
       end,
       RawInline = function(el)
         return fence_backticks(el.text)
@@ -265,7 +279,8 @@ function M.make_writer(overrides)
         return render_inlines(el.content)
       end,
       Span = function(el)
-        return wrap_span(el.attr, render_inlines(el.content))
+        local attr = claim_anchor(el.attr)
+        return wrap_span(attr, render_inlines(el.content))
       end,
       Superscript = function(el)
         return render_inlines(el.content)
@@ -503,9 +518,10 @@ function M.make_writer(overrides)
         return table.concat(entries, "\n\n")
       end,
       Header = function(el)
+        local attr = claim_anchor(el.attr)
         local text = render_inlines(el.content)
         if not ctx.top_level then
-          return wrap_span(el.attr, wrap_delimited("*", text))
+          return wrap_span(attr, wrap_delimited("*", text))
         end
         while #ctx.header_stack > 0 and ctx.header_stack[#ctx.header_stack] >= el.level do
           table.remove(ctx.header_stack)
@@ -513,8 +529,8 @@ function M.make_writer(overrides)
         ctx.header_stack[#ctx.header_stack + 1] = el.level
         local out = string.rep("#", #ctx.header_stack) .. " " .. text
         local meta_lines = {}
-        if el.identifier ~= "" then
-          meta_lines[#meta_lines + 1] = "tag := " .. quote_lean_string(el.identifier)
+        if attr.identifier ~= "" then
+          meta_lines[#meta_lines + 1] = "tag := " .. quote_lean_string(attr.identifier)
         end
         if el.classes:includes("unnumbered") then
           meta_lines[#meta_lines + 1] = "number := false"
@@ -528,10 +544,12 @@ function M.make_writer(overrides)
         return ""
       end,
       Div = function(el)
+        local attr = claim_anchor(el.attr)
         local body = render_blocks(el.content, false)
-        return wrap_div(el.attr, body)
+        return wrap_div(attr, body)
       end,
       Figure = function(el)
+        local attr = claim_anchor(el.attr)
         local parts = {}
         local content_str = render_blocks(el.content, false)
         if content_str ~= "" then
@@ -543,9 +561,10 @@ function M.make_writer(overrides)
             parts[#parts + 1] = cap_str
           end
         end
-        return wrap_div(el.attr, table.concat(parts, "\n\n"))
+        return wrap_div(attr, table.concat(parts, "\n\n"))
       end,
       Table = function(el)
+        local attr = claim_anchor(el.attr)
         local parts = {}
         if el.caption and el.caption.long and #el.caption.long > 0 then
           local cap_str = render_blocks(el.caption.long, false)
@@ -554,7 +573,7 @@ function M.make_writer(overrides)
           end
         end
         parts[#parts + 1] = render_table_body(el)
-        return wrap_div(el.attr, table.concat(parts, "\n\n"))
+        return wrap_div(attr, table.concat(parts, "\n\n"))
       end,
     }
 

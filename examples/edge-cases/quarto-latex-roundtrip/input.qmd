@@ -1,0 +1,18 @@
+---
+title: "Quarto LaTeX Roundtrip"
+format:
+  latex:
+    keep-tex: true
+---
+
+::: {#thm-main}
+## Main theorem
+Every integer is even or odd.
+:::
+
+::: {#exm-zero}
+## Zero
+Zero is even.
+:::
+
+See @thm-main and @exm-zero.
