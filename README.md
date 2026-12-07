@@ -165,13 +165,12 @@ Generate `.lean` module(s) with `--to=filters/verso.lua --standalone`, require `
 
 ## Examples and tests
 
-Human-readable examples under [`examples/`](examples/) double as golden tests:
+Human-readable examples under [`examples/`](examples/) each provide a self-contained `test.sh` script:
 
 ```sh
-python3 examples/test.py                # Run all golden tests (Pandoc + Quarto)
+python3 examples/test.py                # Run all example test.sh scripts (Pandoc + Quarto)
 python3 examples/test.py --only pandoc  # Run only Pandoc tests (no Quarto needed)
 python3 examples/test.py --only quarto  # Run only Quarto tests
-python3 examples/test.py --update       # Refresh golden files after intentional changes
 python3 examples/check_lean.py          # Elaborate all golden outputs in Lean 4
 ```
 
