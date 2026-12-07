@@ -1,7 +1,8 @@
 -- Pandoc 3 Custom Lua Writer for VersoBlueprint (Layer 2).
 -- Composes `verso.lua` (Layer 1) and specializes:
 --   1. Statement Divs (definition, proposition, lemma, theorem, corollary) -> VersoBlueprint directives
---   2. Proof Divs -> `:::proof "<preceding-statement-id>"` (lifting nested proofs after their statement)
+--   2. Proof Divs -> `:::proof "<preceding-statement-id>"` when immediately following an unproved statement
+--      (lifting nested proofs after their statement; detached proofs stay `:::div +proof` with a warning)
 --   3. Intra-document statement Links (`#def-*`, `#lem-*`, `#prp-*`, `#thm-*`, `#cor-*`) -> `{bpref "<id>"}[...]`
 --
 -- Usage:
@@ -67,6 +68,15 @@ function M.make_writer(overrides)
       end
     end,
 
+    after_block = function(b, s, ctx)
+      if s ~= "" and not (b.t == "Div" and statement_kind(b)) then
+        ctx.last_statement = nil
+      end
+      if overrides.after_block then
+        overrides.after_block(b, s, ctx)
+      end
+    end,
+
     standalone_header = overrides.standalone_header or function(ctx)
       return table.concat({
         "import VersoBlueprint",
@@ -96,7 +106,6 @@ function M.make_writer(overrides)
         local kind = statement_kind(el)
         if kind then
           assert(el.identifier ~= "", "unlabeled " .. kind .. " environment")
-          ctx.last_statement = el.identifier
           ctx.claim_anchor(el.attr)
           local body_blocks = {}
           local nested_proofs = {}
@@ -113,21 +122,33 @@ function M.make_writer(overrides)
               ctx.render_blocks(body_blocks, false)
             ),
           }
-          for _, proof_div in ipairs(nested_proofs) do
+          if #nested_proofs >= 1 then
             parts[#parts + 1] = h.make_directive(
               "proof " .. h.quote_lean_string(el.identifier),
-              ctx.render_blocks(proof_div.content, false)
+              ctx.render_blocks(nested_proofs[1].content, false)
             )
+            for i = 2, #nested_proofs do
+              pandoc.log.warn("extra proof for already-proved statement '" .. el.identifier .. "'; keeping as div")
+              parts[#parts + 1] = super(nested_proofs[i])
+            end
+            ctx.last_statement = nil
+          else
+            ctx.last_statement = el.identifier
           end
           return table.concat(parts, "\n\n")
         end
 
         if is_proof(el) then
-          assert(ctx.last_statement, "proof has no preceding statement")
-          return h.make_directive(
-            "proof " .. h.quote_lean_string(ctx.last_statement),
-            ctx.render_blocks(el.content, false)
-          )
+          if ctx.last_statement then
+            local target = ctx.last_statement
+            ctx.last_statement = nil
+            return h.make_directive(
+              "proof " .. h.quote_lean_string(target),
+              ctx.render_blocks(el.content, false)
+            )
+          end
+          pandoc.log.warn("detached proof has no immediately preceding unproved statement; keeping as div")
+          return super(el)
         end
 
         return super(el)

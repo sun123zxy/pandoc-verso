@@ -595,6 +595,9 @@ function M.make_writer(overrides)
       local out = {}
       for _, b in ipairs(blocks) do
         local s = render_block(b)
+        if overrides.after_block then
+          overrides.after_block(b, s, ctx)
+        end
         if s ~= "" then
           out[#out + 1] = s
         end
