@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
 set -euo pipefail
-source "${COMMON_SH:-$(cd "$(dirname "$0")" && pwd)/../../common.sh}"
-
-check_err "$VERSO_WRITER" expected.err --from=json input.json
+! out=$(pandoc --from=json --to=../../../filters/verso.lua input.json 2>&1 >/dev/null)
+grep -qF -f expected.err <<< "$out"

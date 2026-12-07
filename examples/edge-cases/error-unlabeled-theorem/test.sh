@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
 set -euo pipefail
-source "${COMMON_SH:-$(cd "$(dirname "$0")" && pwd)/../../common.sh}"
-
-check_err "$BLUEPRINT_WRITER" blueprint-expected.err --from=markdown input.md
+! out=$(pandoc --from=markdown --to=../../../filters/verso-blueprint.lua input.md 2>&1 >/dev/null)
+grep -qF -f blueprint-expected.err <<< "$out"
