@@ -79,3 +79,7 @@ Unknown `of` target.
 ::: {.proof}
 *Proof.* Detached proof citing [unproved lemma](#lem-body) only in its body.
 :::
+
+::: {#thm-main .theorem}
+Duplicate statement with same ID degrades to a plain div.
+:::

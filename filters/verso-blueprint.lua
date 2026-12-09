@@ -164,10 +164,14 @@ function M.make_writer(overrides)
         local kind = statement_kind(el)
         if kind then
           assert(el.identifier ~= "", "unlabeled " .. kind .. " environment")
-          ctx.claim_anchor(el.attr)
-          if ctx.statements[el.identifier] == nil then
-            ctx.statements[el.identifier] = false
+          if ctx.statements[el.identifier] ~= nil then
+            pandoc.log.warn("duplicate statement '" .. el.identifier .. "'; keeping as div")
+            ctx.last_statement = nil
+            local stripped = pandoc.Attr("", el.classes, el.attributes)
+            return super(pandoc.Div(el.content, stripped))
           end
+          ctx.claim_anchor(el.attr)
+          ctx.statements[el.identifier] = false
           local body_blocks = {}
           local nested_proofs = {}
           for _, child in ipairs(el.content) do
@@ -184,22 +188,18 @@ function M.make_writer(overrides)
             ),
           }
           if #nested_proofs >= 1 then
-            local start_extra = 1
-            if not ctx.statements[el.identifier] then
-              ctx.statements[el.identifier] = true
-              parts[#parts + 1] = h.make_directive(
-                "proof " .. h.quote_lean_string(el.identifier),
-                ctx.render_blocks(nested_proofs[1].content, false)
-              )
-              start_extra = 2
-            end
-            for i = start_extra, #nested_proofs do
+            ctx.statements[el.identifier] = true
+            parts[#parts + 1] = h.make_directive(
+              "proof " .. h.quote_lean_string(el.identifier),
+              ctx.render_blocks(nested_proofs[1].content, false)
+            )
+            for i = 2, #nested_proofs do
               pandoc.log.warn("extra proof for already-proved statement '" .. el.identifier .. "'; keeping as div")
               parts[#parts + 1] = super(nested_proofs[i])
             end
             ctx.last_statement = nil
           else
-            ctx.last_statement = not ctx.statements[el.identifier] and el.identifier or nil
+            ctx.last_statement = el.identifier
           end
           return table.concat(parts, "\n\n")
         end

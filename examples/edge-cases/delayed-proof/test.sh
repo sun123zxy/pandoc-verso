@@ -11,7 +11,8 @@ grep -qF "extra proof for already-proved statement 'thm-main'; keeping as div" "
 grep -qF "extra proof for already-proved statement 'thm-attr'; keeping as div" "$tmp/md.err"
 grep -qF "proof 'of' target 'thm-missing' is not a preceding statement; keeping as div" "$tmp/md.err"
 grep -qF "detached proof has no immediately preceding unproved statement; keeping as div" "$tmp/md.err"
-[ "$(wc -l < "$tmp/md.err")" -eq 4 ]
+grep -qF "duplicate statement 'thm-main'; keeping as div" "$tmp/md.err"
+[ "$(wc -l < "$tmp/md.err")" -eq 5 ]
 
 # 2. LaTeX roundtrip (\begin{proof}[Proof of Theorem~\ref{...}] + prefix-less label)
 pandoc --from=latex --to=../../../filters/verso-blueprint.lua input.tex \
