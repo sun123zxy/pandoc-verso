@@ -1,0 +1,23 @@
+---
+title: Delayed Proofs in Quarto
+---
+
+::: {#thm-main}
+Main Quarto theorem.
+:::
+
+::: {#lem-helper}
+Helper Quarto lemma.
+:::
+
+Intervening paragraph.
+
+::: {.proof}
+## Proof of @thm-main
+
+Delayed Quarto proof using @lem-helper.
+:::
+
+::: {.proof of="lem-helper"}
+Delayed Quarto proof bound via `of`.
+:::

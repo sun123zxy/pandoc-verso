@@ -1,0 +1,81 @@
+:::theorem "thm-main"
+Main theorem statement.
+:::
+
+:::lemma_ "lem-helper"
+Helper lemma statement.
+:::
+
+:::proposition "prp-hdr"
+Proposition proved under a heading.
+:::
+
+:::theorem "main_result"
+Prefix-less theorem statement.
+:::
+
+:::theorem "thm-attr"
+Theorem proved via `of` attribute.
+:::
+
+:::theorem "thm-hash"
+Theorem proved via `#`-prefixed `of` attribute.
+:::
+
+:::lemma_ "lem-body"
+Unproved lemma cited inside another proof’s body.
+:::
+
+:::theorem "thm-imm"
+Theorem proved immediately below.
+:::
+
+:::proof "thm-imm"
+_Proof._ By {bpref "lem-body"}[the unproved lemma], the result follows.
+:::
+
+:::lemma_ "lem-unproved"
+Unproved lemma right before a titled delayed proof.
+:::
+
+:::proof "thm-main"
+_Proof of {bpref "thm-main"}[Main Theorem]._ Title link takes precedence over the preceding lemma.
+:::
+
+:::proof "lem-helper"
+{span +«proof-title»}[_Proof_ (Proof of {bpref "lem-helper"}[Helper Lemma]). ]Quarto-style proof title.
+:::
+
+:::proof "prp-hdr"
+{span "proof-of-proposition"}[*Proof of {bpref "prp-hdr"}[Proposition]*]
+
+Markdown heading proof title.
+:::
+
+:::proof "main_result"
+_Proof of {bpref "main_result"}[Main Result]._ Prefix-less theorem resolved via seen statements.
+:::
+
+:::proof "thm-attr"
+Bound explicitly by `of`.
+:::
+
+:::proof "thm-hash"
+Bound explicitly by `#`-prefixed `of`.
+:::
+
+:::div +proof
+_Proof of {bpref "thm-main"}[Main Theorem]._ Duplicate proof via title link.
+:::
+
+:::div +proof (of := "thm-attr")
+Duplicate proof via `of`.
+:::
+
+:::div +proof (of := "thm-missing")
+Unknown `of` target.
+:::
+
+:::div +proof
+_Proof._ Detached proof citing {bpref "lem-body"}[unproved lemma] only in its body.
+:::

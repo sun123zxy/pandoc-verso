@@ -1,0 +1,31 @@
+\documentclass{article}
+\usepackage{amsthm}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\begin{document}
+\begin{theorem}\label{thm:main}
+Main LaTeX theorem.
+\end{theorem}
+
+\begin{theorem}\label{main_result}
+Prefix-less LaTeX theorem.
+\end{theorem}
+
+\begin{lemma}\label{lem:aux}
+Auxiliary lemma.
+\end{lemma}
+
+\begin{proof}
+Immediate proof of the auxiliary lemma.
+\end{proof}
+
+Intervening paragraph.
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+Delayed LaTeX proof using Lemma~\ref{lem:aux}.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{main_result}]
+Delayed LaTeX proof of prefix-less theorem.
+\end{proof}
+\end{document}
