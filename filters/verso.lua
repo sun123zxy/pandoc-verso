@@ -392,20 +392,27 @@ function M.make_writer(overrides)
       return table.concat(out)
     end
 
-    local function render_list_item(blocks, marker, cont_indent)
+    local function render_block_parts(blocks, is_top)
       local prev_top = ctx.top_level
-      ctx.top_level = false
-      local rendered = {}
+      if is_top ~= nil then
+        ctx.top_level = is_top
+      end
+      local out = {}
       for _, b in ipairs(blocks) do
         local s = render_block(b)
         if overrides.after_block then
           overrides.after_block(b, s, ctx)
         end
         if s ~= "" then
-          rendered[#rendered + 1] = s
+          out[#out + 1] = s
         end
       end
       ctx.top_level = prev_top
+      return out
+    end
+
+    local function render_list_item(blocks, marker, cont_indent)
+      local rendered = render_block_parts(blocks, false)
       if #rendered == 0 then
         return marker
       end
@@ -623,22 +630,7 @@ function M.make_writer(overrides)
     end
 
     render_blocks = function(blocks, is_top)
-      local prev_top = ctx.top_level
-      if is_top ~= nil then
-        ctx.top_level = is_top
-      end
-      local out = {}
-      for _, b in ipairs(blocks) do
-        local s = render_block(b)
-        if overrides.after_block then
-          overrides.after_block(b, s, ctx)
-        end
-        if s ~= "" then
-          out[#out + 1] = s
-        end
-      end
-      ctx.top_level = prev_top
-      return table.concat(out, "\n\n")
+      return table.concat(render_block_parts(blocks, is_top), "\n\n")
     end
 
     ctx.render_blocks = render_blocks
