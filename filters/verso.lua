@@ -141,6 +141,144 @@ local function escape_url(url)
   end))
 end
 
+-- Upper bound for encoded Verso slugs and `file :=` directory names
+-- (well below POSIX/Windows NAME_MAX = 255, leaving room for suffixes).
+local MAX_SLUG_LEN = 120
+
+-- Mirrors Verso's `MultiVerso/Slug.lean` (`mangle` + `asSlug`), which preserves
+-- only ASCII `[A-Za-z0-9_-]`, turns ASCII whitespace into `-`, maps the 16
+-- symbols below to named tokens, and collapses every other character to `___`.
+local VERSO_MANGLE = {
+  ["<"] = "_LT_", [">"] = "_GT_", [";"] = "_SEMI_",
+  ["‹"] = "_FLQ_", ["›"] = "_FRQ_", ["«"] = "_FLQQ_", ["»"] = "_FLQQ_",
+  ["⟨"] = "_LANGLE_", ["⟩"] = "_RANGLE_",
+  ["("] = "_LPAR_", [")"] = "_RPAR_", ["["] = "_LSQ_", ["]"] = "_RSQ_",
+  ["→"] = "_ARR_", ["↦"] = "_MAPSTO_", ["⊢"] = "_VDASH_",
+}
+
+local function has_non_ascii(s)
+  return s:find("[\128-\255]") ~= nil
+end
+
+local function is_valid_slug(s)
+  return s ~= "" and s:match("^[A-Za-z0-9_-]+$") ~= nil
+end
+
+local function verso_slug(s)
+  local parts = {}
+  if utf8.len(s) then
+    for _, cp in utf8.codes(s) do
+      if cp <= 0x7f then
+        local ch = string.char(cp)
+        if ch:match("^[A-Za-z0-9_-]$") then
+          parts[#parts + 1] = ch
+        elseif cp == 0x20 or cp == 0x09 or cp == 0x0a or cp == 0x0d then
+          parts[#parts + 1] = "-"
+        else
+          parts[#parts + 1] = VERSO_MANGLE[ch] or "___"
+        end
+      else
+        parts[#parts + 1] = VERSO_MANGLE[utf8.char(cp)] or "___"
+      end
+    end
+  else
+    for i = 1, #s do
+      local b = s:byte(i)
+      local ch = string.char(b)
+      if ch:match("^[A-Za-z0-9_-]$") then
+        parts[#parts + 1] = ch
+      elseif b == 0x20 or b == 0x09 or b == 0x0a or b == 0x0d then
+        parts[#parts + 1] = "-"
+      else
+        parts[#parts + 1] = VERSO_MANGLE[ch] or "___"
+      end
+    end
+  end
+  return table.concat(parts)
+end
+
+-- Deterministic 64-bit FNV-1a hash (Lua 5.4 wraps 64-bit integer arithmetic).
+local function fnv1a_64_hex(s)
+  local h = 0xcbf29ce484222325
+  for i = 1, #s do
+    h = (h ~ s:byte(i)) * 0x00000100000001b3
+  end
+  return string.format("%016x", h)
+end
+
+local function append_suffix_bounded(base, suffix, max_len)
+  if #base + #suffix <= max_len then
+    return base .. suffix
+  end
+  local budget = math.max(0, max_len - #suffix)
+  local trimmed = base:sub(1, budget):gsub("[_-]+$", "")
+  if trimmed == "" then
+    return suffix:gsub("^[-_]+", "")
+  end
+  return trimmed .. suffix
+end
+
+-- Deterministically encode any string into a valid, length-bounded Verso slug
+-- (`[A-Za-z0-9_-]` only, so `verso_slug(out) == out`). Injective up to
+-- `MAX_SLUG_LEN`: `[A-Za-z0-9-]` pass through, `_` escapes to `__`, and all
+-- other codepoints encode as fixed-width `_uXXXX` / `_UXXXXXX` (or `_xXX` on
+-- invalid UTF-8). Overlong results truncate on a token boundary with a 64-bit
+-- FNV-1a suffix so distinct long titles never collide or hit `NAME_MAX`.
+local function encode_slug_id(s)
+  local tokens = {}
+  if utf8.len(s) then
+    for _, cp in utf8.codes(s) do
+      if cp <= 0x7f then
+        local ch = string.char(cp)
+        if ch:match("^[A-Za-z0-9-]$") then
+          tokens[#tokens + 1] = ch
+        elseif ch == "_" then
+          tokens[#tokens + 1] = "__"
+        else
+          tokens[#tokens + 1] = string.format("_u%04x", cp)
+        end
+      elseif cp <= 0xffff then
+        tokens[#tokens + 1] = string.format("_u%04x", cp)
+      else
+        tokens[#tokens + 1] = string.format("_U%06x", cp)
+      end
+    end
+  else
+    for i = 1, #s do
+      local b = s:byte(i)
+      local ch = string.char(b)
+      if ch:match("^[A-Za-z0-9-]$") then
+        tokens[#tokens + 1] = ch
+      elseif ch == "_" then
+        tokens[#tokens + 1] = "__"
+      else
+        tokens[#tokens + 1] = string.format("_x%02x", b)
+      end
+    end
+  end
+  local out = table.concat(tokens)
+  if #out <= MAX_SLUG_LEN then
+    return out
+  end
+  local hash = fnv1a_64_hex(s)
+  local suffix = "-h" .. hash
+  local budget = MAX_SLUG_LEN - #suffix
+  local prefix_parts = {}
+  local len = 0
+  for _, tok in ipairs(tokens) do
+    if len + #tok > budget then
+      break
+    end
+    prefix_parts[#prefix_parts + 1] = tok
+    len = len + #tok
+  end
+  local prefix = table.concat(prefix_parts):gsub("[_-]+$", "")
+  if prefix == "" then
+    return "h" .. hash
+  end
+  return prefix .. suffix
+end
+
 -- Strip LaTeX `\label{...}` macros from a Pandoc `Math` string and return
 -- `(cleaned_text, labels)`. Pandoc's LaTeX reader leaves `\label` inside
 -- `Math.text`, where Verso's KaTeX renderer rejects it and `#fragment` refs
@@ -213,16 +351,28 @@ function M.make_writer(overrides)
       title = title,
       opts = opts,
       id_prefix = id_prefix, -- optional prefix from Pandoc's `--id-prefix`
-      notes = {},          -- footnote bodies accumulated during rendering, emitted at doc end
-      header_stack = {},   -- active Pandoc heading levels, flattened into Verso `#` depth
-      anchor_kinds = {},   -- pre-scan index: id -> "section" (top-level Header) | "anchor"
-      seen_anchors = {},   -- render-time dedup set: ids already claimed by `claim_anchor`
-      degradations = {},   -- count-based summary of lossy degradations emitted at doc end
-      top_level = true,    -- false inside nested blocks (Verso disallows nested `#` headers)
+      notes = {},                 -- footnote bodies accumulated during rendering, emitted at doc end
+      header_stack = {},          -- active Pandoc heading levels, flattened into Verso `#` depth
+      sibling_files_stack = {{}}, -- per-parent sets of lowercased child page `file` names
+      anchor_kinds = {},          -- pre-scan index: raw id -> "section" (top-level Header) | "anchor"
+      id_map = {},                -- pre-scan map: raw id -> Verso-safe emitted id (with id_prefix)
+      claimed_slugs = {},         -- pre-scan set: Verso slug -> first raw id claiming it
+      seen_anchors = {},          -- render-time dedup set: raw ids already claimed by `claim_anchor`
+      degradations = {},          -- count-based summary of lossy degradations emitted at doc end
+      top_level = true,           -- false inside nested blocks (Verso disallows nested `#` headers)
     }
     if overrides.init then
       overrides.init(ctx)
     end
+
+    -- Apply `ctx.id_prefix` (`--id-prefix`) verbatim to a declared ID.
+    local function prefix_id(id)
+      if ctx.id_prefix == "" or id == "" then
+        return id
+      end
+      return ctx.id_prefix .. id
+    end
+    ctx.prefix_id = prefix_id
 
     local function note_degradation(label)
       ctx.degradations[label] = (ctx.degradations[label] or 0) + 1
@@ -233,12 +383,50 @@ function M.make_writer(overrides)
     -- Pass 1: Document Pre-Scan
     -- =========================================================================
     -- Classify every declared anchor in document order before rendering so
-    -- forward and unprefixed `#fragment` links target the exact Verso domain.
-    -- First occurrence wins, matching `claim_anchor` during rendering.
+    -- forward and unprefixed `#fragment` links target the exact Verso domain
+    -- and share the exact Verso-safe emitted ID. First occurrence wins,
+    -- matching `claim_anchor` during rendering.
+
+    local function register_declared_id(raw_id)
+      if raw_id == "" or ctx.id_map[raw_id] ~= nil then
+        return
+      end
+      local prefixed = prefix_id(raw_id)
+      local emitted = (has_non_ascii(prefixed) or #prefixed > MAX_SLUG_LEN)
+        and encode_slug_id(prefixed)
+        or prefixed
+      local slug = verso_slug(emitted)
+      if ctx.claimed_slugs[slug] ~= nil then
+        emitted = encode_slug_id(prefixed)
+        slug = verso_slug(emitted)
+        if ctx.claimed_slugs[slug] ~= nil then
+          local base = emitted
+          local n = 2
+          repeat
+            emitted = append_suffix_bounded(base, "-" .. tostring(n), MAX_SLUG_LEN)
+            slug = verso_slug(emitted)
+            n = n + 1
+          until ctx.claimed_slugs[slug] == nil
+        end
+      end
+      ctx.claimed_slugs[slug] = raw_id
+      ctx.id_map[raw_id] = emitted
+    end
+
+    local function resolve_declared_id(raw_id)
+      if raw_id == "" then
+        return ""
+      end
+      if ctx.id_map[raw_id] == nil then
+        register_declared_id(raw_id)
+      end
+      return ctx.id_map[raw_id]
+    end
 
     local function record_anchor_kind(id, kind)
       if id and id ~= "" and ctx.anchor_kinds[id] == nil then
         ctx.anchor_kinds[id] = kind
+        register_declared_id(id)
       end
     end
 
@@ -287,32 +475,27 @@ function M.make_writer(overrides)
 
     local render_blocks, render_block, render_inlines, render_inline
 
-    -- Apply `ctx.id_prefix` (`--id-prefix`) verbatim to a declared ID.
-    local function prefix_id(id)
-      if ctx.id_prefix == "" or id == "" then
-        return id
-      end
-      return ctx.id_prefix .. id
-    end
-    ctx.prefix_id = prefix_id
-
     -- Resolve an intra-document `#fragment` link:
-    --   1. Declared anchors use their exact pre-scanned domain (`section` vs `pandocAnchor`),
-    --      applying `id_prefix` to match their emitted declarations.
-    --   2. Unresolved/external fragments stay unprefixed and fall back to the `sec-`/`sec:` heuristic.
+    --   1. Declared anchors use their exact pre-scanned domain (`section` vs `pandocAnchor`)
+    --      and Verso-safe emitted ID (with `id_prefix` and any slug encoding applied).
+    --   2. Unresolved/external fragments stay unprefixed (encoding non-ASCII/overlong IDs
+    --      deterministically) and fall back to the `sec-`/`sec:` heuristic.
     local function default_link_ref(fragment, shown)
       local kind = ctx.anchor_kinds[fragment]
       if kind == "section" then
-        return make_role("ref " .. quote_lean_string(prefix_id(fragment)), shown)
+        return make_role("ref " .. quote_lean_string(resolve_declared_id(fragment)), shown)
       end
       if kind == "anchor" then
-        return make_role("ref " .. quote_lean_string(prefix_id(fragment)) .. " (domain := pandocAnchor)", shown)
+        return make_role("ref " .. quote_lean_string(resolve_declared_id(fragment)) .. " (domain := pandocAnchor)", shown)
       end
+      local target = (has_non_ascii(fragment) or #fragment > MAX_SLUG_LEN)
+        and encode_slug_id(fragment)
+        or fragment
       local prefix = fragment:match("^([a-z]+)[:-].+")
       if prefix == "sec" then
-        return make_role("ref " .. quote_lean_string(fragment), shown)
+        return make_role("ref " .. quote_lean_string(target), shown)
       end
-      return make_role("ref " .. quote_lean_string(fragment) .. " (domain := pandocAnchor)", shown)
+      return make_role("ref " .. quote_lean_string(target) .. " (domain := pandocAnchor)", shown)
     end
 
     -- Claim an element's ID during rendering; drop duplicates (with a warning) so
@@ -327,11 +510,11 @@ function M.make_writer(overrides)
         return pandoc.Attr("", attr.classes, attr.attributes)
       end
       ctx.seen_anchors[attr.identifier] = true
-      local prefixed = prefix_id(attr.identifier)
-      if prefixed == attr.identifier then
+      local emitted = resolve_declared_id(attr.identifier)
+      if emitted == attr.identifier then
         return attr
       end
-      return pandoc.Attr(prefixed, attr.classes, attr.attributes)
+      return pandoc.Attr(emitted, attr.classes, attr.attributes)
     end
     ctx.claim_anchor = claim_anchor
 
@@ -702,16 +885,55 @@ function M.make_writer(overrides)
         end
         while #ctx.header_stack > 0 and ctx.header_stack[#ctx.header_stack] >= el.level do
           table.remove(ctx.header_stack)
+          table.remove(ctx.sibling_files_stack)
         end
         local expected_level = #ctx.header_stack == 0 and 1 or (ctx.header_stack[#ctx.header_stack] + 1)
         if el.level > expected_level then
           note_degradation("skipped Header level")
         end
+        -- Verso multi-page HTML derives subdirectory names from `titleString.sluggify`
+        -- when `file :=` is omitted. Emit a unique, length-bounded ASCII `file :=`
+        -- whenever the default slug would mangle non-ASCII titles, exceed NAME_MAX,
+        -- be empty, or collide with a sibling section.
+        local siblings = ctx.sibling_files_stack[#ctx.sibling_files_stack]
+        local title_plain = pandoc.utils.stringify(el.content)
+        local default_slug = verso_slug(title_plain)
+        local needs_file = has_non_ascii(title_plain)
+          or default_slug == ""
+          or #default_slug > MAX_SLUG_LEN
+          or siblings[default_slug:lower()] ~= nil
+        local explicit_file = nil
+        if needs_file then
+          local base
+          if attr.identifier ~= "" then
+            base = (is_valid_slug(attr.identifier) and #attr.identifier <= MAX_SLUG_LEN)
+              and attr.identifier
+              or encode_slug_id(attr.identifier)
+          elseif title_plain ~= "" then
+            base = encode_slug_id(title_plain)
+          else
+            base = "section"
+          end
+          local chosen = base
+          local n = 2
+          while siblings[chosen:lower()] ~= nil do
+            chosen = append_suffix_bounded(base, "-" .. tostring(n), MAX_SLUG_LEN)
+            n = n + 1
+          end
+          siblings[chosen:lower()] = true
+          explicit_file = chosen
+        else
+          siblings[default_slug:lower()] = true
+        end
         ctx.header_stack[#ctx.header_stack + 1] = el.level
+        ctx.sibling_files_stack[#ctx.sibling_files_stack + 1] = {}
         local out = string.rep("#", #ctx.header_stack) .. " " .. text
         local meta_lines = {}
         if attr.identifier ~= "" then
           meta_lines[#meta_lines + 1] = "tag := " .. quote_lean_string(attr.identifier)
+        end
+        if explicit_file ~= nil then
+          meta_lines[#meta_lines + 1] = "file := " .. quote_lean_string(explicit_file)
         end
         if el.classes:includes("unnumbered") then
           meta_lines[#meta_lines + 1] = "number := false"

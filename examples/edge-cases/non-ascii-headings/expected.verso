@@ -1,0 +1,92 @@
+# 引言
+%%%
+tag := "_u5f15_u8a00"
+file := "_u5f15_u8a00"
+%%%
+
+见 {ref "_u9884_u5907"}[预备]、{ref "_u7b2c_u4e00_u7ae0"}[第一章]、{ref "_u5f15_u8a00-_u6846" (domain := pandocAnchor)}[提示框] 与 {ref "_u6ce8_u91ca-_u7532" (domain := pandocAnchor)}[注记]。
+
+:::div "_u5f15_u8a00-_u6846"
+包含非 ASCII 锚点的盒子与 {span "_u6ce8_u91ca-_u7532"}[内联锚点]。
+:::
+
+# 预备
+%%%
+tag := "_u9884_u5907"
+file := "_u9884_u5907"
+%%%
+
+回到 {ref "_u5f15_u8a00"}[引言] 或跳转至 {ref "sec_u002ea"}[ASCII 碰撞节]。
+
+# 第一章
+%%%
+tag := "_u7b2c_u4e00_u7ae0"
+file := "_u7b2c_u4e00_u7ae0"
+%%%
+
+## 小节一
+%%%
+tag := "_u5c0f_u8282_u4e00"
+file := "_u5c0f_u8282_u4e00"
+%%%
+
+第一章小节一。
+
+## 小节二
+%%%
+tag := "_u5c0f_u8282_u4e8c"
+file := "_u5c0f_u8282_u4e8c"
+%%%
+
+第一章小节二。
+
+# 第二章
+%%%
+tag := "_u7b2c_u4e8c_u7ae0"
+file := "_u7b2c_u4e8c_u7ae0"
+%%%
+
+## 小节一
+%%%
+tag := "_u5c0f_u8282_u4e00-1"
+file := "_u5c0f_u8282_u4e00-1"
+%%%
+
+第二章小节一（与第一章下的同名小节处于不同父目录）。
+
+# 这是一个故意构造的超长中文章节标题用于验证当非ASCII标题在经过Verso默认slug替换后超过系统文件名长度上限二百五十五字节时生成的目录名和标签都能安全截断并附带确定性哈希避免构建失败和目录覆盖问题
+%%%
+tag := "_u8fd9_u662f_u4e00_u4e2a_u6545_u610f_u6784_u9020_u7684_u8d85_u957f_u4e2d_u6587_u7ae0_u8282_u6807_u9898-h667271aa8a6230c1"
+file := "_u8fd9_u662f_u4e00_u4e2a_u6545_u610f_u6784_u9020_u7684_u8d85_u957f_u4e2d_u6587_u7ae0_u8282_u6807_u9898-h667271aa8a6230c1"
+%%%
+
+超长标题正文。
+
+# ASCII 碰撞节一
+%%%
+tag := "sec:a"
+file := "sec_u003aa"
+%%%
+
+# ASCII 碰撞节二
+%%%
+tag := "sec_u002ea"
+file := "sec_u002ea"
+%%%
+
+参见 {ref "sec:a"}[节一] 和 {ref "sec_u002ea"}[节二]。
+
+# Overview
+%%%
+tag := "overview"
+%%%
+
+First overview.
+
+# Overview
+%%%
+tag := "overview-1"
+file := "overview-1"
+%%%
+
+Second overview (same sibling title).

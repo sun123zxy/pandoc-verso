@@ -1,6 +1,7 @@
 # 中文标题 _斜体_
 %%%
 tag := "sec-zh"
+file := "sec-zh"
 %%%
 
 中文_强调_和*加粗*。Euclid ({ref "ref-euclid" (domain := pandocAnchor)}[1908])[^1]
