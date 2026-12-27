@@ -155,11 +155,19 @@ To compile generated `.lean` modules and render an HTML site, add `PandocVerso` 
    {include 0 Blueprint.Chapter}
    ```
 
-5. **Build and preview the HTML site**:
+5. **Add a site module `Blueprint/Site.lean` and build the HTML site**:
+
+   ```lean
+   import VersoBlueprint.Site
+   import Blueprint
+
+   def Blueprint.site : Informal.SiteBuild := fun capture args =>
+     Informal.buildSite capture (%doc Blueprint) args
+   ```
 
    ```sh
    lake exe vbp build
-   python3 -m http.server -d _out
+   lake exe vbp build --serve
    ```
 
 ### With plain Verso Manual

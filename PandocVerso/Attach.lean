@@ -1,9 +1,11 @@
-import Lean
-import VersoBlueprint.DependencyAnalysis
-import VersoBlueprint.Environment
-import VersoBlueprint.ExternalRefSnapshot
-import VersoBlueprint.LabelNameParsing
-import VersoBlueprint.Validation.Lean
+module
+
+public meta import Lean
+public meta import VersoBlueprint.DependencyAnalysis
+public meta import VersoBlueprint.Environment
+public meta import VersoBlueprint.ExternalRefSnapshot
+public meta import VersoBlueprint.LabelNameParsing
+public meta import VersoBlueprint.Validation.Lean
 
 /-!
 # External Blueprint Attachment Command
@@ -20,9 +22,11 @@ blueprint_attach "thm-future" (uses := ["thm-even-add"]) (proofUses := ["lem-aux
 ```
 -/
 
+public section
+
 namespace PandocVerso
 
-open Lean Lean.Elab Lean.Elab.Command
+open Lean
 
 declare_syntax_cat blueprintAttachOption
 syntax (name := blueprintAttachLeanList) "(" &"lean" " := " "[" ident,* "]" ")" : blueprintAttachOption
@@ -37,6 +41,16 @@ VersoBlueprint node without supplying an authored statement body.
 -/
 syntax (name := blueprintAttachCmd)
   "blueprint_attach" ppSpace str (ppSpace blueprintAttachOption)* : command
+
+end PandocVerso
+
+end
+
+public meta section
+
+namespace PandocVerso
+
+open Lean Lean.Elab Lean.Elab.Command
 
 private structure AttachConfig where
   decls : Array (Name × Syntax) := #[]
@@ -59,10 +73,14 @@ private def elabAttachOptions (opts : Array (TSyntax `blueprintAttachOption)) :
     | `(blueprintAttachOption| (lean := [$[$ids:ident],*])) =>
       for id in ids do
         let decl ← Lean.Elab.realizeGlobalConstNoOverloadWithInfo id
-        cfg := { cfg with decls := cfg.decls.push (decl.eraseMacroScopes, id.raw) }
+        if decl.hasMacroScopes then
+          throwErrorAt id "Cannot attach a hidden macro-generated declaration. Pass an explicit declaration name to the macro."
+        cfg := { cfg with decls := cfg.decls.push (decl, id.raw) }
     | `(blueprintAttachOption| (lean := $id:ident)) =>
       let decl ← Lean.Elab.realizeGlobalConstNoOverloadWithInfo id
-      cfg := { cfg with decls := cfg.decls.push (decl.eraseMacroScopes, id.raw) }
+      if decl.hasMacroScopes then
+        throwErrorAt id "Cannot attach a hidden macro-generated declaration. Pass an explicit declaration name to the macro."
+      cfg := { cfg with decls := cfg.decls.push (decl, id.raw) }
     | `(blueprintAttachOption| (uses := [$[$ls:str],*])) =>
       for l in ls do
         cfg := { cfg with uses := pushUniqueUseRef cfg.uses { label := parseLabelStr l } }

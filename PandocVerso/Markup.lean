@@ -1,16 +1,18 @@
-import VersoManual
+module
+
+public import VersoManual
 
 open Lean Verso Doc Elab ArgParse
 open Verso.Genre Manual
 
 namespace PandocVerso
 
-abbrev Attributes := Array (String × String)
+public abbrev Attributes := Array (String × String)
 
-private structure ContainerArgs where
+public meta structure ContainerArgs where
   args : Array Doc.Arg
 
-private meta instance {m} : FromArgs ContainerArgs m where
+public meta instance {m} : FromArgs ContainerArgs m where
   fromArgs := ContainerArgs.mk <$> .remaining
 
 private meta def ContainerArgs.resolve (cfg : ContainerArgs) : DocElabM (String × Attributes) := do
@@ -36,6 +38,8 @@ private def withId (attributes : Attributes) (generatedId : Option String) : Att
   match generatedId with
   | none => attributes
   | some htmlId => (attributes.filter (·.1 != "id")).push ("id", htmlId)
+
+public section
 
 block_extension Block.pandocDiv (key : String) (attributes : Attributes) where
   data := toJson (key, attributes)
@@ -75,15 +79,17 @@ inline_extension Inline.pandocSpan (key : String) (attributes : Attributes) wher
       return .element "span" (withId attrs externalId) (.seq (← contents.mapM go))
   toTeX := some <| fun go _ _ contents => return .seq (← contents.mapM go)
 
+end
+
 @[directive]
-meta def div : DirectiveExpanderOf ContainerArgs
+public meta def div : DirectiveExpanderOf ContainerArgs
   | cfg, contents => do
     let (key, attrs) ← cfg.resolve
     let blocks ← contents.mapM elabBlock
     ``(Verso.Doc.Block.other (Block.pandocDiv $(quote key) $(quote attrs)) #[$blocks,*])
 
 @[role]
-meta def span : RoleExpanderOf ContainerArgs
+public meta def span : RoleExpanderOf ContainerArgs
   | cfg, contents => do
     let (key, attrs) ← cfg.resolve
     let inlines ← contents.mapM elabInline
