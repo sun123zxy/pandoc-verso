@@ -96,7 +96,7 @@ To compile generated `.lean` modules and render an HTML site, add `PandocVerso` 
 
 ### With VersoBlueprint
 
-1. **Require `PandocVerso` and declare a `Blueprint` library in `lakefile.toml`**:
+1. **Require `PandocVerso` and declare a library in `lakefile.toml`**:
 
    ```toml
    [leanOptions]
@@ -108,16 +108,16 @@ To compile generated `.lean` modules and render an HTML site, add `PandocVerso` 
    rev = "main"
 
    [[lean_lib]]
-   name = "Blueprint"
+   name = "MyProject"
    ```
 
 2. **Generate chapter `.lean` module(s) with `--standalone`**:
 
    ```sh
-   pandoc --from=markdown --to=filters/verso-blueprint.lua --standalone chapter.md -o Blueprint/Chapter.lean
+   pandoc --from=markdown --to=filters/verso-blueprint.lua --standalone chapter.md -o MyProject/Chapter.lean
    ```
 
-3. **(Optional) Attach Lean declarations in a bridge module** (e.g. `Blueprint/ChapterAttach.lean`):
+3. **(Optional) Attach Lean declarations in a bridge module** (e.g. `MyProject/ChapterAttach.lean`):
 
    ```lean
    import VersoBlueprint
@@ -136,14 +136,14 @@ To compile generated `.lean` modules and render an HTML site, add `PandocVerso` 
 
    See [`examples/edge-cases/blueprint-attach/expected.lean`](examples/edge-cases/blueprint-attach/expected.lean) for a complete runnable example.
 
-4. **Assemble the root `Blueprint.lean`**:
+4. **Assemble `MyProject/Blueprint.lean`**:
 
    ```lean
    import VersoBlueprint
    import VersoBlueprint.Commands.Graph
    import VersoBlueprint.Commands.Summary
-   import Blueprint.Chapter
-   import Blueprint.ChapterAttach
+   import MyProject.Chapter
+   import MyProject.ChapterAttach
 
    open Verso.Genre Verso.Genre.Manual Informal
 
@@ -152,18 +152,12 @@ To compile generated `.lean` modules and render an HTML site, add `PandocVerso` 
    {blueprint_graph}
    {blueprint_summary}
 
-   {include 0 Blueprint.Chapter}
+   {include 0 MyProject.Chapter}
    ```
 
-5. **Add a site module `Blueprint/Site.lean` and build the HTML site**:
+5. **Build and preview the HTML site**:
 
-   ```lean
-   import VersoBlueprint.Site
-   import Blueprint
-
-   def Blueprint.site : Informal.SiteBuild := fun capture args =>
-     Informal.buildSite capture (%doc Blueprint) args
-   ```
+   `lake exe vbp build` discovers `MyProject.Blueprint` automatically (no `Site.lean` needed unless you customize `RenderConfig` or hooks via `MyProject/Site.lean`):
 
    ```sh
    lake exe vbp build
